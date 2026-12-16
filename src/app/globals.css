@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+:root {
+  /* Zemin (Eski Kağıt / Parşömen) */
+  --bg-parchment: #F7F3EB;
+  /* İkincil Zemin (Açık Kum) */
+  --bg-sand: #EAE0D0;
+  /* Ana Metin (Koyu Mürekkep Kahvesi) */
+  --fg-ink: #2C221E;
+  /* Alt Başlık ve Kenarlıklar (Meşe Kahvesi) */
+  --fg-oak: #6E5343;
+  /* Ana Vurgu (İznik Turkuazı) */
+  --accent-iznik: #1B8A99;
+  /* İkincil Vurgu (Koyu Çini Mavisi - Hover) */
+  --accent-cini: #115863;
+}
+
+@theme inline {
+  --color-background: var(--bg-parchment);
+  --color-foreground: var(--fg-ink);
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-merriweather), Georgia, "Times New Roman", serif;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+  background-color: var(--bg-parchment);
+  color: var(--fg-ink);
+  scroll-behavior: smooth;
+}
+
+/* Yatay kronolojik ok için kaydırma çubuğunu gizleyip kaydırmayı koruyan yardımcı sınıf */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
