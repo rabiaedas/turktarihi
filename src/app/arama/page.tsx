@@ -1,95 +1,35 @@
-"use client";
-
+import type { Metadata } from "next";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
-import { ArrowRight, BookOpen, MessageSquare, Search, Tag } from "lucide-react";
+import { Suspense } from "react";
+import { ArrowRight, BookOpen, MessageSquare, Tag } from "lucide-react";
+import { SearchBarClient } from "@/components/search/SearchBarClient";
 import { PERIODS, searchPeriods } from "@/data/periods";
-import { searchSampleForumPosts } from "@/data/forumSeed";
+import { searchLiveForumPosts } from "@/lib/forum/queries";
+import { formatTurkishDate } from "@/lib/validators/forum";
 
-function SearchResultsInner() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const initialQuery = searchParams.get("q") ?? "";
-  const [inputVal, setInputVal] = useState(initialQuery);
+export const metadata: Metadata = {
+  title: "Arama",
+  description:
+    "Türk tarihi dönem anlatımları, devlet künyeleri ve topluluk forumu gönderilerinde birleşik arama.",
+};
 
-  const periodResults = searchPeriods(initialQuery);
-  const forumResults = searchSampleForumPosts(initialQuery);
+interface SearchPageProps {
+  searchParams: Promise<{ q?: string }>;
+}
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const trimmed = inputVal.trim();
-    if (trimmed) {
-      router.push(`/arama?q=${encodeURIComponent(trimmed)}`);
-    } else {
-      router.push("/arama");
-    }
-  }
+async function SearchResultsContent({ searchParams }: SearchPageProps) {
+  const params = await searchParams;
+  const query = params.q ?? "";
+  const trimmed = query.trim();
+
+  const periodResults = trimmed ? searchPeriods(trimmed) : [];
+  const forumResults = trimmed ? await searchLiveForumPosts(trimmed) : [];
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-      <div className="rounded-2xl border border-[#6E5343]/40 bg-[#EAE0D0] p-5 shadow-xs sm:p-8">
-        <span className="text-xs font-semibold tracking-wider text-[#6E5343] uppercase">
-          Birleşik Ansiklopedi &amp; Forum Araması
-        </span>
-        <h1 className="mt-1 font-serif text-2xl font-bold text-[#2C221E] sm:text-3xl">
-          Devlet, Boy, Künye ve Forum Yazılarında Ara
-        </h1>
+      <SearchBarClient key={query} initialQuery={query} />
 
-        <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-2.5 sm:flex-row">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E5343]" />
-            <input
-              type="search"
-              value={inputVal}
-              onChange={(e) => setInputVal(e.target.value)}
-              placeholder="Örn: Orhun Yazıtları, Türgişler, Kervansaray, Uluğ Bey, Mimar Sinan, Lozan..."
-              aria-label="Arama terimi"
-              className="w-full rounded-xl border border-[#6E5343]/45 bg-[#F7F3EB] py-3 pr-4 pl-10 text-sm text-[#2C221E] placeholder:text-[#6E5343]/75 focus:border-[#1B8A99] focus:ring-1 focus:ring-[#1B8A99] focus:outline-none"
-            />
-          </div>
-          <button
-            type="submit"
-            className="rounded-xl bg-[#1B8A99] px-6 py-3 text-sm font-semibold text-[#F7F3EB] transition hover:bg-[#115863]"
-          >
-            Ara
-          </button>
-        </form>
-
-        {!initialQuery.trim() ? (
-          <div className="mt-6">
-            <p className="text-xs font-semibold tracking-wide text-[#6E5343] uppercase">
-              Önerilen Hızlı Aramalar
-            </p>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {[
-                "Orhun Yazıtları",
-                "Mete Han",
-                "Türgişler",
-                "Kervansaray",
-                "Uluğ Bey",
-                "Mimar Sinan",
-                "Lozan",
-                "Türk Devletleri Teşkilatı",
-              ].map((term) => (
-                <button
-                  key={term}
-                  type="button"
-                  onClick={() => {
-                    setInputVal(term);
-                    router.push(`/arama?q=${encodeURIComponent(term)}`);
-                  }}
-                  className="rounded-lg border border-[#6E5343]/35 bg-[#F7F3EB] px-3 py-1.5 text-xs font-semibold text-[#2C221E] transition hover:border-[#1B8A99] hover:bg-[#1B8A99] hover:text-[#F7F3EB]"
-                >
-                  {term}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      {initialQuery.trim() ? (
+      {trimmed ? (
         <div className="mt-8 space-y-8">
           {/* Dönem ve Devlet/Boy Künyesi Sonuçları */}
           <section>
@@ -137,12 +77,12 @@ function SearchResultsInner() {
               </div>
             ) : (
               <p className="mt-4 rounded-xl border border-[#6E5343]/35 bg-[#EAE0D0] p-5 text-sm text-[#2C221E]">
-                &ldquo;{initialQuery}&rdquo; için dönem anlatımlarında eşleşme bulunamadı.
+                &ldquo;{trimmed}&rdquo; için dönem anlatımlarında eşleşme bulunamadı.
               </p>
             )}
           </section>
 
-          {/* Topluluk Forumu Sonuçları */}
+          {/* Topluluk Forumu Sonuçları (Canlı Veritabanı) */}
           <section>
             <div className="flex items-center justify-between border-b border-[#6E5343]/35 pb-3">
               <h2 className="flex items-center gap-2 font-serif text-xl font-bold text-[#2C221E]">
@@ -153,37 +93,40 @@ function SearchResultsInner() {
 
             {forumResults.length > 0 ? (
               <div className="mt-4 space-y-3.5">
-                {forumResults.map((post) => (
-                  <Link
-                    key={post.id}
-                    href={`/forum/${post.id}`}
-                    className="group block rounded-2xl border border-[#6E5343]/35 bg-[#EAE0D0] p-5 shadow-2xs transition hover:border-[#1B8A99]"
-                  >
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#1B8A99]/35 bg-[#F7F3EB] px-2.5 py-0.5 font-semibold text-[#115863]">
-                        <Tag className="h-3 w-3 text-[#1B8A99]" />
-                        {post.period_label}
+                {forumResults.map((post) => {
+                  const snippet = post.content.split(/\n\s*\n/)[0] ?? post.content;
+                  return (
+                    <Link
+                      key={post.id}
+                      href={`/forum/${post.id}`}
+                      className="group block rounded-2xl border border-[#6E5343]/35 bg-[#EAE0D0] p-5 shadow-2xs transition hover:border-[#1B8A99]"
+                    >
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#1B8A99]/35 bg-[#F7F3EB] px-2.5 py-0.5 font-semibold text-[#115863]">
+                          <Tag className="h-3 w-3 text-[#1B8A99]" />
+                          {post.period_label}
+                        </span>
+                        <span className="text-[#6E5343]">
+                          {post.author_name} • {formatTurkishDate(post.created_at)}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 font-serif text-lg font-bold text-[#2C221E] group-hover:text-[#115863]">
+                        {post.title}
+                      </h3>
+                      <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#2C221E]/85">
+                        {snippet}
+                      </p>
+                      <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#1B8A99] group-hover:text-[#115863]">
+                        <span>Forum Yazısını Oku</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
                       </span>
-                      <span className="text-[#6E5343]">
-                        {post.author_name} • {post.created_at}
-                      </span>
-                    </div>
-                    <h3 className="mt-2 font-serif text-lg font-bold text-[#2C221E] group-hover:text-[#115863]">
-                      {post.title}
-                    </h3>
-                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#2C221E]/85">
-                      {post.content[0]}
-                    </p>
-                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#1B8A99] group-hover:text-[#115863]">
-                      <span>Forum Yazısını Oku</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
-                  </Link>
-                ))}
+                    </Link>
+                  );
+                })}
               </div>
             ) : (
               <p className="mt-4 rounded-xl border border-[#6E5343]/35 bg-[#EAE0D0] p-5 text-sm text-[#2C221E]">
-                &ldquo;{initialQuery}&rdquo; için forum yazılarında eşleşme bulunamadı.
+                &ldquo;{trimmed}&rdquo; için forum yazılarında eşleşme bulunamadı.
               </p>
             )}
           </section>
@@ -213,7 +156,7 @@ function SearchResultsInner() {
   );
 }
 
-export default function SearchPage() {
+export default function SearchPage({ searchParams }: SearchPageProps) {
   return (
     <Suspense
       fallback={
@@ -222,7 +165,7 @@ export default function SearchPage() {
         </div>
       }
     >
-      <SearchResultsInner />
+      <SearchResultsContent searchParams={searchParams} />
     </Suspense>
   );
 }

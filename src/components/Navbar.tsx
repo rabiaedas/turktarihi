@@ -2,8 +2,22 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { BookOpen, Compass, HelpCircle, LogIn, Menu, MessageSquare, Search, X } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import type { User } from "@supabase/supabase-js";
+import {
+  BookOpen,
+  Compass,
+  HelpCircle,
+  LogIn,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Search,
+  User as UserIcon,
+  X,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { resolveAuthorName } from "@/lib/validators/forum";
 
 const NAV_ITEMS = [
   { href: "/", label: "Ana Sayfa", icon: Compass },
@@ -18,6 +32,30 @@ export function Navbar() {
   const [query, setQuery] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    const supabase = createClient();
+    let mounted = true;
+
+    supabase.auth.getUser().then(({ data }) => {
+      if (!mounted) return;
+      setUser(data.user ?? null);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      setUser(session?.user ?? null);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -31,10 +69,25 @@ export function Navbar() {
     setMobileMenuOpen(false);
   }
 
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      setUser(null);
+      setMobileMenuOpen(false);
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
   }
+
+  const displayName = user ? resolveAuthorName(user) : null;
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#6E5343]/55 bg-[#2C221E]/95 text-[#F7F3EB] backdrop-blur-md">
@@ -80,9 +133,9 @@ export function Navbar() {
           })}
         </nav>
 
-        {/* Masaüstü Arama ve Giriş */}
+        {/* Masaüstü Arama ve Oturum Durumu */}
         <div className="hidden items-center gap-2.5 md:flex">
-          <form onSubmit={handleSearchSubmit} className="relative w-56 xl:w-72" role="search">
+          <form onSubmit={handleSearchSubmit} className="relative w-52 xl:w-64" role="search">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#EAE0D0]/70" />
             <input
               type="search"
@@ -94,13 +147,36 @@ export function Navbar() {
             />
           </form>
 
-          <Link
-            href="/giris"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B8A99] px-3.5 py-1.5 text-sm font-semibold text-[#F7F3EB] shadow-xs transition-colors hover:bg-[#115863]"
-          >
-            <LogIn className="h-4 w-4" />
-            <span>Giriş</span>
-          </Link>
+          {user ? (
+            <div className="flex items-center gap-1.5">
+              <Link
+                href="/giris"
+                title={user.email ?? displayName ?? "Hesabım"}
+                className="inline-flex max-w-36 items-center gap-1.5 rounded-lg border border-[#6E5343] bg-[#211916] px-3 py-1.5 text-xs font-semibold text-[#EAE0D0] transition hover:border-[#1B8A99] hover:text-[#F7F3EB]"
+              >
+                <UserIcon className="h-3.5 w-3.5 shrink-0 text-[#4CC3D2]" />
+                <span className="truncate">{displayName}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                aria-label="Çıkış yap"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#6E5343] bg-[#211916] px-2.5 py-1.5 text-xs font-semibold text-[#EAE0D0] transition hover:border-red-400/70 hover:text-red-200 disabled:opacity-60"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Çıkış</span>
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/giris"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B8A99] px-3.5 py-1.5 text-sm font-semibold text-[#F7F3EB] shadow-xs transition-colors hover:bg-[#115863]"
+            >
+              <LogIn className="h-4 w-4" />
+              <span>Giriş</span>
+            </Link>
+          )}
         </div>
 
         {/* Mobil Aksiyon Butonları (375px taşmasız) */}
@@ -186,14 +262,36 @@ export function Navbar() {
             })}
           </div>
           <div className="mt-2.5 border-t border-[#6E5343]/50 pt-2.5 md:hidden">
-            <Link
-              href="/giris"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1B8A99] px-4 py-2 text-sm font-semibold text-[#F7F3EB] hover:bg-[#115863]"
-            >
-              <LogIn className="h-4 w-4" />
-              <span>Üye / Demo Girişi</span>
-            </Link>
+            {user ? (
+              <div className="flex items-center justify-between gap-2">
+                <Link
+                  href="/giris"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#6E5343] bg-[#1c1512] px-3 py-2 text-xs font-semibold text-[#F7F3EB]"
+                >
+                  <UserIcon className="h-4 w-4 shrink-0 text-[#4CC3D2]" />
+                  <span className="truncate">{displayName}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={signingOut}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1B8A99] px-3.5 py-2 text-xs font-semibold text-[#F7F3EB] hover:bg-[#115863]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Çıkış</span>
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/giris"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1B8A99] px-4 py-2 text-sm font-semibold text-[#F7F3EB] hover:bg-[#115863]"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>Üye / Demo Girişi</span>
+              </Link>
+            )}
           </div>
         </nav>
       ) : null}

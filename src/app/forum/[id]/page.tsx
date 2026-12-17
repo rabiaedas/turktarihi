@@ -3,34 +3,39 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Calendar, Heart, LogIn, MessageCircle, Tag, User } from "lucide-react";
-import { SAMPLE_FORUM_POSTS } from "@/data/forumSeed";
+import { ArrowLeft, Calendar, Heart, Tag, User } from "lucide-react";
+import { ForumCommentsSection } from "@/components/forum/ForumCommentsSection";
+import { ForumDetailActions } from "@/components/forum/ForumDetailActions";
+import { fetchForumPostById, fetchPublicPostMeta } from "@/lib/forum/queries";
+import { formatTurkishDate } from "@/lib/validators/forum";
 
 interface ForumDetailProps {
   params: Promise<{ id: string }>;
 }
 
-export function generateStaticParams() {
-  return SAMPLE_FORUM_POSTS.map((post) => ({ id: post.id }));
-}
-
 export async function generateMetadata({ params }: ForumDetailProps): Promise<Metadata> {
   const { id } = await params;
-  const post = SAMPLE_FORUM_POSTS.find((p) => p.id === id);
-  if (!post) return { title: "Gönderi Bulunamadı" };
+  const meta = await fetchPublicPostMeta(id);
+  if (!meta) return { title: "Forum Yazısı" };
   return {
-    title: post.title,
-    description: post.content[0],
+    title: meta.title,
+    description: meta.description,
   };
 }
 
 async function ForumPostDetailContent({ params }: ForumDetailProps) {
   const { id } = await params;
-  const post = SAMPLE_FORUM_POSTS.find((p) => p.id === id);
+  const { post, currentUserId } = await fetchForumPostById(id);
 
   if (!post) {
     notFound();
   }
+
+  const isOwner = Boolean(currentUserId && currentUserId === post.user_id);
+  const paragraphs = post.content
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
@@ -70,7 +75,7 @@ async function ForumPostDetailContent({ params }: ForumDetailProps) {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-[#4CC3D2]" />
-              {post.created_at}
+              {formatTurkishDate(post.created_at)}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Heart className="h-3.5 w-3.5 text-[#4CC3D2]" />
@@ -94,51 +99,34 @@ async function ForumPostDetailContent({ params }: ForumDetailProps) {
           </div>
         ) : null}
 
-        <div className="space-y-4 p-5 text-base leading-relaxed text-[#2C221E] sm:p-8">
-          {post.content.map((paragraph, idx) => (
-            <p key={idx}>{paragraph}</p>
-          ))}
+        <div className="space-y-5 p-5 sm:p-8">
+          <div className="space-y-4 text-base leading-relaxed text-[#2C221E]">
+            {paragraphs.map((paragraph, idx) => (
+              <p key={idx} className="whitespace-pre-line">
+                {paragraph}
+              </p>
+            ))}
+          </div>
+
+          <ForumDetailActions
+            postId={post.id}
+            title={post.title}
+            content={post.content}
+            periodId={post.period_id}
+            imageUrl={post.image_url}
+            isOwner={isOwner}
+            isAuthenticated={Boolean(currentUserId)}
+            likedByMe={post.liked_by_me}
+            likesCount={post.likes_count}
+          />
         </div>
       </article>
 
-      {/* Yorumlar Bölümü */}
-      <section className="mt-8 rounded-2xl border border-[#6E5343]/40 bg-[#EAE0D0] p-5 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#6E5343]/30 pb-3.5">
-          <h2 className="flex items-center gap-2 font-serif text-lg font-bold text-[#2C221E]">
-            <MessageCircle className="h-5 w-5 text-[#1B8A99]" />
-            <span>Topluluk Yorumları ({post.comments.length})</span>
-          </h2>
-
-          <Link
-            href="/giris"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B8A99] px-3.5 py-1.5 text-xs font-semibold text-[#F7F3EB] transition hover:bg-[#115863]"
-          >
-            <LogIn className="h-3.5 w-3.5" />
-            <span>Yorum &amp; Beğeni İçin Giriş Yap</span>
-          </Link>
-        </div>
-
-        {post.comments.length > 0 ? (
-          <div className="mt-4 space-y-3">
-            {post.comments.map((comment) => (
-              <div
-                key={comment.id}
-                className="rounded-xl border border-[#6E5343]/30 bg-[#F7F3EB] p-4"
-              >
-                <div className="flex items-center justify-between text-xs text-[#6E5343]">
-                  <strong className="font-semibold text-[#2C221E]">{comment.author_name}</strong>
-                  <span>{comment.created_at}</span>
-                </div>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#2C221E]">{comment.content}</p>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-4 text-sm text-[#6E5343]">
-            Bu yazıya henüz yorum yapılmamış. İlk yorumu eklemek için giriş yapabilirsiniz.
-          </p>
-        )}
-      </section>
+      <ForumCommentsSection
+        postId={post.id}
+        comments={post.comments}
+        currentUserId={currentUserId}
+      />
     </div>
   );
 }

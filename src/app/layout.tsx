@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Merriweather } from "next/font/google";
+import { Suspense } from "react";
 import { Navbar } from "@/components/Navbar";
 import { TimelineBar } from "@/components/TimelineBar";
 import { Footer } from "@/components/Footer";
+import { HistoryAssistant } from "@/components/chat/HistoryAssistant";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -33,10 +35,15 @@ export default function RootLayout({
   return (
     <html lang="tr" className={`${geistSans.variable} ${merriweather.variable}`}>
       <body className="flex min-h-screen flex-col bg-[#F7F3EB] font-sans text-[#2C221E] antialiased">
-        <Navbar />
-        <TimelineBar />
+        <Suspense fallback={<div className="h-16 border-b border-[#6E5343]/55 bg-[#2C221E]" />}>
+          <Navbar />
+        </Suspense>
+        <Suspense fallback={<div className="h-16 border-b border-[#6E5343]/30 bg-[#EAE0D0]" />}>
+          <TimelineBar />
+        </Suspense>
         <main className="flex-1">{children}</main>
         <Footer />
+        <HistoryAssistant />
       </body>
     </html>
   );
