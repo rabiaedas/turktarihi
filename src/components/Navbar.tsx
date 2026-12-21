@@ -119,7 +119,7 @@ export function Navbar() {
           </span>
           <div className="min-w-0">
             <span className="block truncate font-serif text-sm font-bold tracking-wide text-[#F7F3EB] sm:text-base">
-              Türk Tarihi
+              Türk Tarihi Atlası
             </span>
             <span className="hidden truncate text-[11px] tracking-widest text-[#EAE0D0]/80 uppercase sm:block">
               Dijital Ansiklopedi &amp; Forum
