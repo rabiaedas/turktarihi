@@ -13,6 +13,7 @@ import {
   Menu,
   MessageSquare,
   Search,
+  ShieldCheck,
   User as UserIcon,
   X,
 } from "lucide-react";
@@ -33,22 +34,37 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
     let mounted = true;
 
-    supabase.auth.getUser().then(({ data }) => {
+    async function syncUserAndRole(activeUser: User | null) {
       if (!mounted) return;
-      setUser(data.user ?? null);
+      setUser(activeUser);
+      if (!activeUser) {
+        setIsAdmin(false);
+        return;
+      }
+      const { data: profile } = await supabase
+        .from("user_profiles")
+        .select("role, is_banned")
+        .eq("user_id", activeUser.id)
+        .maybeSingle();
+      if (!mounted) return;
+      setIsAdmin(Boolean(profile && profile.role === "admin" && !profile.is_banned));
+    }
+
+    supabase.auth.getUser().then(({ data }) => {
+      void syncUserAndRole(data.user ?? null);
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      setUser(session?.user ?? null);
+      void syncUserAndRole(session?.user ?? null);
     });
 
     return () => {
@@ -149,6 +165,19 @@ export function Navbar() {
 
           {user ? (
             <div className="flex items-center gap-1.5">
+              {isAdmin ? (
+                <Link
+                  href="/admin"
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                    isActive("/admin")
+                      ? "border-[#1B8A99] bg-[#1B8A99] text-[#F7F3EB]"
+                      : "border-[#1B8A99]/60 bg-[#211916] text-[#4CC3D2] hover:bg-[#1B8A99] hover:text-[#F7F3EB]"
+                  }`}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Yönetim</span>
+                </Link>
+              ) : null}
               <Link
                 href="/giris"
                 title={user.email ?? displayName ?? "Hesabım"}
@@ -263,24 +292,36 @@ export function Navbar() {
           </div>
           <div className="mt-2.5 border-t border-[#6E5343]/50 pt-2.5 md:hidden">
             {user ? (
-              <div className="flex items-center justify-between gap-2">
-                <Link
-                  href="/giris"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#6E5343] bg-[#1c1512] px-3 py-2 text-xs font-semibold text-[#F7F3EB]"
-                >
-                  <UserIcon className="h-4 w-4 shrink-0 text-[#4CC3D2]" />
-                  <span className="truncate">{displayName}</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  disabled={signingOut}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1B8A99] px-3.5 py-2 text-xs font-semibold text-[#F7F3EB] hover:bg-[#115863]"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span>Çıkış</span>
-                </button>
+              <div className="space-y-2">
+                {isAdmin ? (
+                  <Link
+                    href="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#1B8A99]/60 bg-[#1c1512] px-3 py-2 text-xs font-semibold text-[#4CC3D2]"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>Yönetici Paneli (/admin)</span>
+                  </Link>
+                ) : null}
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    href="/giris"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#6E5343] bg-[#1c1512] px-3 py-2 text-xs font-semibold text-[#F7F3EB]"
+                  >
+                    <UserIcon className="h-4 w-4 shrink-0 text-[#4CC3D2]" />
+                    <span className="truncate">{displayName}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    disabled={signingOut}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1B8A99] px-3.5 py-2 text-xs font-semibold text-[#F7F3EB] hover:bg-[#115863]"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Çıkış</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <Link

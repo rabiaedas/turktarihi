@@ -24,13 +24,13 @@ const DEMO_ACCOUNTS = [
     email: "a@demo.com",
     password: "Demo1234",
     name: "Ahmet Yılmaz",
-    role: "Demo Üye 1",
+    role: "Demo Yönetici (Admin)",
   },
   {
     email: "b@demo.com",
     password: "Demo1234",
     name: "Bilge Kaya",
-    role: "Demo Üye 2",
+    role: "Demo Üye",
   },
 ] as const;
 

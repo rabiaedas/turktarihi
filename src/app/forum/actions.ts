@@ -37,6 +37,20 @@ export async function createPostAction(
     };
   }
 
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("is_banned")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (profile?.is_banned) {
+    return {
+      status: "error",
+      message: "Hesabınızın forumda gönderi paylaşma yetkisi yönetici tarafından kısıtlanmıştır.",
+      values,
+    };
+  }
+
   const parsed = postMutationSchema.safeParse({
     title: values.title,
     content: values.content,
@@ -416,6 +430,20 @@ export async function addCommentAction(
     return {
       status: "error",
       message: "Yorum yazmak için giriş yapmanız gerekir.",
+      value: content,
+    };
+  }
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("is_banned")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (profile?.is_banned) {
+    return {
+      status: "error",
+      message: "Hesabınızın forumda yorum yapma yetkisi yönetici tarafından kısıtlanmıştır.",
       value: content,
     };
   }
