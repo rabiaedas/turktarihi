@@ -125,7 +125,7 @@ export function ParallaxHero() {
             <div>
               <dt className="text-[11px] tracking-wider text-[#EAE0D0]/75 uppercase">Kronoloji</dt>
               <dd className="mt-0.5 font-serif text-lg font-bold text-[#4CC3D2] sm:text-2xl">
-                10 Ana Çağ
+                9 Ana Çağ
               </dd>
             </div>
             <div>
